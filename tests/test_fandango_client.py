@@ -316,3 +316,23 @@ def test_search_logs_the_full_unrecognized_page_only_once_per_session(caplog):
                 client.search(title)
     assert caplog.text.count("full body:") == 1
     assert caplog.text.count("returned an unrecognized page") == 2
+
+
+def test_search_query_drops_punctuation_fandango_chokes_on():
+    """Regression test: Fandango's search returned 0 results for
+    "Behemoth!" but found the "Behemoth!" listing for "Behemoth"."""
+    assert fc._search_query("Behemoth!") == "Behemoth"
+    assert fc._search_query("Singin' in the Rain") == "Singin in the Rain"
+    assert fc._search_query("Once Upon a Time... in Hollywood") == "Once Upon a Time in Hollywood"
+    assert fc._search_query("Dune: Part Three") == "Dune Part Three"
+
+
+def test_search_sends_the_stripped_query():
+    seen = {}
+
+    def get(url, **kw):
+        seen.update(kw["params"])
+        return fake_html_response("fandango_search_vertigo.html")
+
+    _client_with_stubbed_get(get).search("Vertigo!")
+    assert seen["q"] == "Vertigo"

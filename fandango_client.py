@@ -61,6 +61,14 @@ def _looks_blocked(resp: requests.Response) -> bool:
     return BLOCK_PAGE_MARKER in resp.text or not resp.text.strip()
 
 
+def _search_query(title: str) -> str:
+    """Fandango's search returns nothing for some punctuation (confirmed:
+    "Behemoth!" -> 0 results, "Behemoth" -> the "Behemoth!" listing), so the
+    query drops it - the matcher already compares titles punctuation-free."""
+    title = re.sub(r"['’]", "", title)
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", title)).strip()
+
+
 def _snippet(resp: requests.Response | None) -> str:
     if resp is None:
         return "<no response>"
@@ -111,7 +119,7 @@ class FandangoClient:
     def search(self, title: str) -> list[FandangoListing]:
         """Only the "Movies" results panel - the page also renders an unrelated
         "Coming Soon" promo carousel regardless of query."""
-        resp = self._get(f"{BASE_URL}/search", params={"q": title})
+        resp = self._get(f"{BASE_URL}/search", params={"q": _search_query(title)})
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
 
